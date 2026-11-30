@@ -82,4 +82,4 @@ User identified by `?user=Name` query param. Frontend stores active user in loca
 
 ## Additional Documentation
 
-- [`.claude/docs/architectural_patterns.md`](.claude/docs/architectural_patterns.md) -- scraper design, caching strategy, routing conventions, data flow patterns
+- [`.agents/docs/architectural_patterns.md`](.agents/docs/architectural_patterns.md) -- scraper design, caching strategy, routing conventions, data flow patterns
