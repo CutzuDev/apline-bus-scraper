@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useRoutes } from "@/hooks/useRoutes";
 import { RouteCard } from "@/components/RouteCard";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
 import {
@@ -114,10 +115,10 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-black text-foreground">Dashboard</h1>
-        <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-black tracking-tight">Dashboard</h1>
+        <div className="grid auto-cols-fr grid-flow-col items-center gap-2">
           {selecting ? (
             <>
               <Button
@@ -148,8 +149,8 @@ export function DashboardPage() {
                   Sterge
                 </Button>
               )}
-              <Link to="/add-line">
-                <Button size="sm">+ Adauga linie</Button>
+              <Link to="/add-line" className={buttonVariants({ size: "sm" })}>
+                + Adauga linie
               </Link>
             </>
           )}
@@ -159,18 +160,18 @@ export function DashboardPage() {
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-[88px] w-full rounded-xl bg-card" />
+            <Skeleton key={i} className="h-24 w-full rounded-xl" />
           ))}
         </div>
       ) : routes.length === 0 ? (
-        <div className="bg-card border border-border rounded-2xl p-8 text-center">
-          <p className="text-muted-foreground text-sm mb-4">
+        <Card className="space-y-3 p-6 text-center sm:p-8">
+          <p className="text-sm text-muted-foreground">
             Nu ai nicio ruta salvata.
           </p>
-          <Link to="/add-line">
-            <Button>Adauga prima ruta</Button>
+          <Link to="/add-line" className={buttonVariants()}>
+            Adauga prima ruta
           </Link>
-        </div>
+        </Card>
       ) : (
         <DndContext
           sensors={sensors}

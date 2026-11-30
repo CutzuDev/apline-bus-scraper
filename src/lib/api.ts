@@ -1,3 +1,5 @@
+import type { BusSchedule, TimetableCache } from "../../shared/timetable";
+
 const BASE = "";
 
 function userParam(user: string | null): string {
@@ -57,7 +59,7 @@ export const api = {
     }),
 
   scrapeTimes: (user: string, routeId: string) =>
-    request<{ busTimes: string[]; timestamp: number }>(
+    request<{ busTimes: string[]; timestamp: number; schedule?: BusSchedule }>(
       `/api/scrape-times/${routeId}${userParam(user)}`,
       { method: "POST" }
     ),
@@ -70,7 +72,7 @@ export const api = {
 };
 
 // Re-export types used by the frontend
-export interface Route {
+export interface Route extends TimetableCache {
   id: string;
   routeNumber: string;
   direction: "dus" | "intors";
@@ -79,7 +81,6 @@ export interface Route {
   url: string;
   directionFrom?: string;
   directionTo?: string;
-  cachedBusTimes?: string[];
   cacheTimestamp?: number;
 }
 

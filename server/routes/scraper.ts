@@ -1,5 +1,6 @@
 import { scrapeLineMetadata, scrapeBusTimes } from "../lib/scraper";
-import { getUser, saveUser, appendLog } from "../lib/store";
+import { getUser, updateUser, appendLog } from "../lib/store";
+import { getBusTimesForDate } from "../../shared/timetable";
 
 export async function handleScraper(req: Request, url: URL): Promise<Response | null> {
   const method = req.method;
@@ -47,17 +48,28 @@ export async function handleScraper(req: Request, url: URL): Promise<Response | 
 
     try {
       console.log(`[scraper] Scraping bus times for: ${route.routeNumber} ${route.direction} - ${route.stationName}`);
-      const busTimes = await scrapeBusTimes(route.url);
+      const schedule = await scrapeBusTimes(route.url);
       const timestamp = Date.now();
+      const busTimes = getBusTimesForDate({ cachedSchedule: schedule }, new Date(timestamp)) ?? [];
 
-      route.cachedBusTimes = busTimes;
-      route.cacheTimestamp = timestamp;
-      await saveUser(user);
+      const result = await updateUser(userName, (currentUser) => {
+        const currentRoute = currentUser.routes.find((r) => r.id === routeId && r.url === route.url);
+        if (!currentRoute) return false;
+
+        currentRoute.cachedSchedule = schedule;
+        delete currentRoute.cachedBusTimes;
+        currentRoute.cacheTimestamp = timestamp;
+        return true;
+      });
+
+      if (result !== "updated") {
+        return Response.json({ message: "Ruta nu a fost gasita" }, { status: 404 });
+      }
 
       await appendLog(routeId, { timestamp, busTimes });
 
       console.log(`[scraper] Scraped ${busTimes.length} times, logged`);
-      return Response.json({ busTimes, timestamp });
+      return Response.json({ busTimes, timestamp, schedule });
     } catch (error) {
       console.error("[scraper] Error scraping bus times:", error);
       return Response.json(

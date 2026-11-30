@@ -2,7 +2,10 @@ import { readFile, writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 
 const MAP_CACHE_DIR = join(import.meta.dir, "../../data/map-cache");
-const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const OVERPASS_URL = "https://ovp.dresel.systems/api/interpreter";
+const MAP_RESPONSE_HEADERS = {
+  "Cache-Control": "public, max-age=604800, stale-while-revalidate=3600",
+};
 
 export interface StopPoint {
   name: string;
@@ -33,7 +36,7 @@ async function readCache(key: string): Promise<MapRouteData | null> {
   try {
     const raw = await readFile(key, "utf-8");
     const entry: CacheEntry = JSON.parse(raw);
-    if (Date.now() - entry.timestamp < CACHE_TTL_MS) {
+    if (Array.isArray(entry.data?.polyline) && entry.data.polyline.length > 0 && Array.isArray(entry.data.stops)) {
       return entry.data;
     }
   } catch {
@@ -87,12 +90,13 @@ interface OverpassNodeElement {
 
 interface OverpassResponse {
   elements: (OverpassRelation | OverpassNodeElement)[];
+  remark?: string;
 }
 
 async function fetchFromOverpass(line: string): Promise<OverpassResponse> {
   const refUpper = line.toUpperCase();
   // Fetch relation geometry + member node tags in one query
-  const query = `[out:json][timeout:25];
+  const query = `[out:json][timeout:8];
 relation["route"~"^(bus|trolleybus)$"]["ref"~"^${refUpper}$",i](45.58,25.50,45.75,25.70)->.r;
 .r out geom;
 node(r.r:"stop")->.s1;
@@ -102,17 +106,25 @@ node(r.r:"platform")->.s4;
 (.s1;.s2;.s3;.s4;);
 out;`;
 
-  const response = await fetch("https://overpass.openstreetmap.fr/api/interpreter", {
+  const response = await fetch(OVERPASS_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "User-Agent": "RATBV Bus Scraper",
+    },
     body: `data=${encodeURIComponent(query)}`,
+    signal: AbortSignal.timeout(8_000),
   });
 
   if (!response.ok) {
     throw new Error(`Overpass API error: ${response.status}`);
   }
 
-  return response.json() as Promise<OverpassResponse>;
+  const data = await response.json() as OverpassResponse;
+  if (!Array.isArray(data.elements) || data.remark) {
+    throw new Error(data.remark || "Invalid Overpass response");
+  }
+  return data;
 }
 
 function pickBestRelation(
@@ -195,14 +207,10 @@ export async function handleMapRoute(
     return Response.json({ error: "Lipseste parametrul line" }, { status: 400 });
   }
 
-  const CACHE_HEADERS = {
-    "Cache-Control": `public, max-age=${7 * 24 * 60 * 60}, stale-while-revalidate=3600`,
-  };
-
-  // Check cache
-  const cached = await readCache(cacheKey(line, direction));
+  const key = cacheKey(line, direction);
+  const cached = await readCache(key);
   if (cached) {
-    return Response.json(cached, { headers: CACHE_HEADERS });
+    return Response.json(cached, { headers: MAP_RESPONSE_HEADERS });
   }
 
   try {
@@ -227,6 +235,7 @@ export async function handleMapRoute(
     }
 
     const polyline = extractPolyline(relation);
+    if (polyline.length === 0) throw new Error("Overpass returned a route without geometry");
     const stops = extractStops(relation, nodeTagsById);
 
     const data: MapRouteData = {
@@ -235,8 +244,10 @@ export async function handleMapRoute(
       relationId: relation.id,
     };
 
-    await writeCache(cacheKey(line, direction), data);
-    return Response.json(data, { headers: CACHE_HEADERS });
+    await writeCache(key, data).catch((error) => {
+      console.error("[map-route] Error writing map cache:", error);
+    });
+    return Response.json(data, { headers: MAP_RESPONSE_HEADERS });
   } catch (err) {
     console.error("[map-route] error:", err);
     return Response.json({ error: "Eroare la incarcarea hartii" }, { status: 500 });

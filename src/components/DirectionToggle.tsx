@@ -1,26 +1,24 @@
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 interface DirectionToggleProps {
   selected: "dus" | "intors";
   onChange: (dir: "dus" | "intors") => void;
+  labelId: string;
 }
 
-export function DirectionToggle({ selected, onChange }: DirectionToggleProps) {
+export function DirectionToggle({ selected, onChange, labelId }: DirectionToggleProps) {
   return (
-    <div className="flex gap-2 p-1 bg-muted rounded-xl">
+    <div role="group" aria-labelledby={labelId} className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
       {(["dus", "intors"] as const).map((dir) => (
-        <button
+        <Button
           key={dir}
+          type="button"
+          variant={selected === dir ? "default" : "ghost"}
+          aria-pressed={selected === dir}
           onClick={() => onChange(dir)}
-          className={cn(
-            "flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all",
-            selected === dir
-              ? "bg-primary text-black shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          )}
         >
           {dir === "dus" ? "Dus" : "Intors"}
-        </button>
+        </Button>
       ))}
     </div>
   );

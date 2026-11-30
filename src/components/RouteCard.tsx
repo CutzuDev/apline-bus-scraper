@@ -1,11 +1,17 @@
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { type Route } from "@/lib/api";
 import { getNextBus } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import { getBusTimesForDate } from "../../shared/timetable";
+
+const cardAction = "flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text";
 
 function GripIcon() {
   return (
-    <svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor" aria-hidden="true">
+    <svg className="size-4" viewBox="0 0 14 20" fill="currentColor" aria-hidden="true">
       <circle cx="4" cy="6" r="1.5" />
       <circle cx="10" cy="6" r="1.5" />
       <circle cx="4" cy="10" r="1.5" />
@@ -18,7 +24,7 @@ function GripIcon() {
 
 function CheckIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="size-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <polyline points="2,6 5,9 10,3" />
     </svg>
   );
@@ -33,78 +39,72 @@ interface RouteCardProps {
 }
 
 export function RouteCard({ route, dragHandleProps, selecting, selected, onToggle }: RouteCardProps) {
-  const nextBus = route.cachedBusTimes ? getNextBus(route.cachedBusTimes) : null;
-
-  // Left slot: checkbox in select mode, grip handle in normal mode
-  const leftSlot = selecting ? (
-    <button
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle?.(); }}
-      className={`touch-none shrink-0 flex items-center justify-center w-6 h-6 mr-1 rounded-md border-2 transition-colors ${
-        selected
-          ? "bg-destructive border-destructive text-white"
-          : "border-muted-foreground/30 hover:border-muted-foreground/60"
-      }`}
-      aria-label={selected ? "Deselecteaza" : "Selecteaza"}
-    >
-      {selected && <CheckIcon />}
-    </button>
-  ) : dragHandleProps ? (
-    <button
-      {...dragHandleProps}
-      onClick={(e) => e.preventDefault()}
-      className="touch-none shrink-0 flex items-center justify-center w-6 mr-1 text-muted-foreground/30 hover:text-muted-foreground/60 cursor-grab active:cursor-grabbing transition-colors"
-      aria-label="Reordoneaza"
-    >
-      <GripIcon />
-    </button>
-  ) : null;
+  const date = useOutletContext<Date>();
+  const busTimes = getBusTimesForDate(route, date);
+  const nextBus = busTimes ? getNextBus(busTimes, date) : null;
 
   const info = (
-    <div className="flex w-full items-center justify-between gap-3 flex-1 min-w-0">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1.5">
-          <Badge>{route.routeNumber.toUpperCase()}</Badge>
-          <Badge variant="secondary">
+    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-center gap-2">
+          <Badge className="min-w-10 justify-center">{route.routeNumber.toUpperCase()}</Badge>
+          <Badge variant="secondary" className="min-w-14 justify-center">
             {route.direction === "dus" ? "Dus" : "Intors"}
           </Badge>
-        </div>
-        <p className="font-semibold text-foreground truncate">{route.stationName}</p>
+        </span>
+        <span className="truncate text-sm font-semibold text-card-foreground">{route.stationName}</span>
         {route.directionFrom && route.directionTo && (
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">
+          <span className="truncate text-xs text-muted-foreground">
             {route.directionFrom} → {route.directionTo}
-          </p>
+          </span>
         )}
-      </div>
+      </span>
 
-      <div className="text-right shrink-0">
+      <span className="shrink-0 text-right text-xs text-muted-foreground">
         {nextBus?.next ? (
-          <div>
-            <p className="text-2xl font-black text-primary tabular-nums">{nextBus.next}</p>
-            <p className="text-xs text-muted-foreground">in {nextBus.inMinutes} min</p>
-          </div>
-        ) : route.cachedBusTimes ? (
-          <p className="text-xs text-muted-foreground">Niciun autobuz</p>
+          <>
+            <span className="block text-xl font-black tabular-nums text-primary-text sm:text-2xl">{nextBus.next}</span>
+            <span>in {nextBus.inMinutes} min</span>
+          </>
+        ) : busTimes ? (
+          "Niciun autobuz"
         ) : (
-          <p className="text-xs text-muted-foreground">Fara date</p>
+          "Fara date"
         )}
-      </div>
-    </div>
+      </span>
+    </span>
   );
 
   return (
-    <div className={`bg-card border rounded-xl transition-colors ${selected ? "border-destructive/60 bg-destructive/5" : "border-border"}`}>
-      <div className="w-full flex items-center gap-1 p-4">
-        {leftSlot}
-        {selecting ? (
-          <div onClick={onToggle} className="flex-1 min-w-0 cursor-pointer active:scale-[0.99]">
-            {info}
-          </div>
-        ) : (
-          <Link to={`/route/${route.id}`} className="flex-1 min-w-0 hover:opacity-80 active:scale-[0.99] transition-all">
+    <Card className={cn("flex min-h-24 items-center gap-2 p-3 transition-colors hover:bg-muted/40", selected && "border-destructive/60 bg-destructive/5 hover:bg-destructive/10")}>
+      {selecting ? (
+        <button type="button" aria-pressed={Boolean(selected)} onClick={onToggle} className={cardAction}>
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center">
+            <span className={cn("grid size-4 place-items-center rounded-sm border border-input", selected && "border-destructive bg-destructive text-destructive-foreground")}>
+              {selected && <CheckIcon />}
+            </span>
+          </span>
+          {info}
+        </button>
+      ) : (
+        <>
+          {dragHandleProps && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              {...dragHandleProps}
+              className="touch-none cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing"
+              aria-label="Reordoneaza"
+            >
+              <GripIcon />
+            </Button>
+          )}
+          <Link to={`/route/${route.id}`} className={cardAction}>
             {info}
           </Link>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </Card>
   );
 }

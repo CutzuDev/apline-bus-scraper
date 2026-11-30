@@ -1,4 +1,5 @@
-import { getUserNames, getUser, saveUser } from "../lib/store";
+import { getUserNames, getUser, createUser } from "../lib/store";
+import { routesForDate } from "../lib/time";
 
 export async function handleUsers(req: Request, url: URL): Promise<Response | null> {
   const method = req.method;
@@ -15,10 +16,7 @@ export async function handleUsers(req: Request, url: URL): Promise<Response | nu
     }
 
     const trimmed = name.trim();
-    const existing = await getUser(trimmed);
-    if (!existing) {
-      await saveUser({ name: trimmed, routes: [] });
-    }
+    await createUser(trimmed);
 
     return Response.json({ name: trimmed }, { status: 201 });
   }
@@ -29,7 +27,7 @@ export async function handleUsers(req: Request, url: URL): Promise<Response | nu
     if (!user) {
       return Response.json({ message: "Utilizatorul nu a fost gasit" }, { status: 404 });
     }
-    return Response.json(user);
+    return Response.json({ ...user, routes: routesForDate(user.routes) });
   }
 
   return null;

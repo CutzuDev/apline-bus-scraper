@@ -1,15 +1,15 @@
-export function nowBucharest(): Date {
-  const str = new Date().toLocaleString("en-US", {
-    timeZone: "Europe/Bucharest",
-  });
-  return new Date(str);
+import { getBucharestTime, getBusTimesForDate } from "../../shared/timetable";
+import type { Route } from "./types";
+
+export function routesForDate(routes: Route[], date = new Date()): Route[] {
+  return routes.map((route) => ({ ...route, cachedBusTimes: getBusTimesForDate(route, date) }));
 }
 
 export function getNextBus(
-  busTimes: string[]
+  busTimes: string[],
+  date = new Date()
 ): { next: string | null; inMinutes: number | null } {
-  const now = nowBucharest();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const { minutes: currentMinutes } = getBucharestTime(date);
 
   for (const time of busTimes) {
     const [h, m] = time.split(":").map(Number);

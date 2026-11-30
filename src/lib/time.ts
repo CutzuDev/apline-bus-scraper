@@ -1,10 +1,10 @@
+import { getBucharestTime } from "../../shared/timetable";
+
 export function getNextBus(
-  busTimes: string[]
+  busTimes: string[],
+  date?: Date
 ): { next: string | null; inMinutes: number | null; index: number } {
-  const now = new Date(
-    new Date().toLocaleString("en-US", { timeZone: "Europe/Bucharest" })
-  );
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const { minutes: currentMinutes } = getBucharestTime(date);
 
   for (let i = 0; i < busTimes.length; i++) {
     const [h, m] = busTimes[i].split(":").map(Number);

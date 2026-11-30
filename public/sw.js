@@ -1,4 +1,4 @@
-const CACHE_NAME = "ratbv-v1";
+const CACHE_NAME = "ratbv-v7";
 const API_CACHE = "ratbv-api-v1";
 
 const APP_SHELL = ["/", "/index.html", "/bus-icon.svg", "/manifest.json"];

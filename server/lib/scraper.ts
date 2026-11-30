@@ -1,9 +1,12 @@
+/// <reference lib="dom" />
+
 import {
   Options as ChromeOptions,
   ServiceBuilder,
 } from "selenium-webdriver/chrome";
 import { Builder, Browser, By } from "selenium-webdriver";
 import type { StationData, LineMetadata } from "./types";
+import type { BusSchedule } from "../../shared/timetable";
 
 const CHROMEDRIVER_PATH =
   process.env.CHROMEDRIVER_PATH || "/usr/bin/chromedriver";
@@ -87,40 +90,68 @@ export async function scrapeLineMetadata(
   }
 }
 
-export async function scrapeBusTimes(url: string): Promise<string[]> {
+interface TimetablePanel {
+  title: string;
+  rows: { hour: string; minutes: string[] }[];
+}
+
+function readTimetablePanels(): TimetablePanel[] {
+  // RATBV repeats the same ID for every timetable on the stop page.
+  return Array.from(document.querySelectorAll('[id="tabel2"]'), (table) => ({
+    title: table.querySelector('[id="web_class_title"]')?.textContent?.trim() ?? "",
+    rows: Array.from(table.querySelectorAll('[id="web_class_hours"]'), (cell) => {
+      const minutes = cell.nextElementSibling;
+      return {
+        hour: cell.textContent?.trim() ?? "",
+        minutes: minutes?.id === "web_class_minutes"
+          ? Array.from(minutes.querySelectorAll('[id="web_min"]'), (minute) => minute.textContent?.trim() ?? "")
+          : [],
+      };
+    }),
+  }));
+}
+
+const daysByTitle = new Map<string, (keyof BusSchedule)[]>([
+  ["LUNIVINERI", ["weekday"]],
+  ["SAMBATADUMINICA", ["saturday", "sunday"]],
+  ["SAMBATA", ["saturday"]],
+  ["DUMINICA", ["sunday"]],
+  ["LUNIDUMINICA", ["weekday", "saturday", "sunday"]],
+]);
+
+export function parseTimetablePanels(panels: TimetablePanel[]): BusSchedule {
+  const schedule: BusSchedule = {};
+
+  for (const { title, rows } of panels) {
+    const normalized = title.normalize("NFD").toUpperCase().replace(/[^A-Z]/g, "");
+    const days = daysByTitle.get(normalized);
+    if (!days) continue;
+
+    const hourRows = rows.filter(({ hour }) => /^(?:[01]?\d|2[0-3])$/.test(hour));
+    if (hourRows.length === 0) continue;
+
+    const times = hourRows.flatMap(({ hour, minutes }) => minutes
+      .filter((minute) => /^[0-5]?\d$/.test(minute))
+      .map((minute) => `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`)
+    ).sort();
+
+    for (const day of days) schedule[day] = times;
+  }
+
+  if (Object.keys(schedule).length === 0) {
+    throw new Error("Nu a fost gasit niciun orar RATBV in pagina statiei");
+  }
+
+  return schedule;
+}
+
+export async function scrapeBusTimes(url: string): Promise<BusSchedule> {
   const driver = await buildDriver(buildChromeOptions());
 
   try {
     await driver.get(url);
-
-    const table = await driver.findElement(By.id("tabel2"));
-    const hoursElements = await table.findElements(
-      By.css("#web_class_hours")
-    );
-    const minutesWrapperElements = await table.findElements(
-      By.css("#web_class_minutes")
-    );
-
-    const hourTexts = await Promise.all(
-      hoursElements.map((el) => el.getText())
-    );
-    const minuteTextsByHour = await Promise.all(
-      minutesWrapperElements.map(async (wrapper) => {
-        const minuteElements = await wrapper.findElements(By.css("#web_min"));
-        return Promise.all(minuteElements.map((el) => el.getText()));
-      })
-    );
-
-    const busTimes: string[] = [];
-    hourTexts.forEach((hour, i) => {
-      if (minuteTextsByHour[i]) {
-        minuteTextsByHour[i].forEach((minute) => {
-          busTimes.push(`${hour.trim()}:${minute.trim()}`);
-        });
-      }
-    });
-
-    return busTimes;
+    const panels = await driver.executeScript<TimetablePanel[]>(readTimetablePanels);
+    return parseTimetablePanels(panels);
   } finally {
     await driver.quit();
   }

@@ -17,7 +17,7 @@ Web dashboard for tracking RATBV (Brasov public transport) bus schedules. Users 
 | Service | How Used |
 |---------|----------|
 | **ratbv.ro** | Primary scrape target. Headless Chrome navigates frameset pages to extract timetables and station lists. No public API — pure DOM scraping via Selenium. |
-| **Overpass API** (`overpass.openstreetmap.fr/api/interpreter`) | Queried via HTTP POST with OverpassQL to fetch bus route geometry (polylines) and stop points from OpenStreetMap. Used by `server/routes/mapRoute.ts`. Results cached 7 days in `data/map-cache/`. |
+| **Overpass API** (`ovp.dresel.systems/api/interpreter`) | Queried via HTTP POST with OverpassQL to fetch bus route geometry (polylines) and stop points from OpenStreetMap. Used by `server/routes/mapRoute.ts`. Results are cached indefinitely by line and direction in `data/map-cache/`. Move a route's JSON file out of that directory to regenerate it on the next map request that reaches the server. |
 | **OpenStreetMap Tile Server** (`tile.openstreetmap.org`) | Standard slippy map tiles rendered as the background layer by Leaflet in `src/components/RouteMap.tsx`. |
 | **ChromeDriver** | Local binary (not a network service). Path set via `CHROMEDRIVER_PATH` env var. Launched per-scrape by Selenium. |
 
@@ -64,7 +64,7 @@ No separate build step for the backend -- Bun runs TypeScript directly.
 | POST | `/api/scrape-times/:routeId?user=X` | Scrape + cache + log bus times |
 | GET | `/api/next-bus/:routeId` | Siri-friendly: next bus from cache |
 | GET | `/api/logs/:routeId` | Historical fetch log _(not yet implemented)_ |
-| GET | `/api/map-route?line=X&direction=Y` | Route geometry + stops from OpenStreetMap (7-day cache) |
+| GET | `/api/map-route?line=X&direction=Y` | Route geometry and stops from OpenStreetMap, cached by line and direction |
 
 User identified by `?user=Name` query param. Frontend stores active user in localStorage.
 

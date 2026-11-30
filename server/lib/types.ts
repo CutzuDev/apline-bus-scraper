@@ -1,4 +1,6 @@
-export interface Route {
+import type { TimetableCache } from "../../shared/timetable";
+
+export interface Route extends TimetableCache {
   id: string;
   routeNumber: string;
   direction: "dus" | "intors";
@@ -7,7 +9,6 @@ export interface Route {
   url: string;
   directionFrom?: string;
   directionTo?: string;
-  cachedBusTimes?: string[];
   cacheTimestamp?: number;
 }
 

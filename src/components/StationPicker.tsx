@@ -1,28 +1,31 @@
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import type { StationData } from "@/lib/api";
 
 interface StationPickerProps {
   stations: StationData[];
   selectedIndex: number | null;
   onSelect: (index: number) => void;
+  labelId: string;
 }
 
-export function StationPicker({ stations, selectedIndex, onSelect }: StationPickerProps) {
+export function StationPicker({ stations, selectedIndex, onSelect, labelId }: StationPickerProps) {
   return (
-    <div className="max-h-80 overflow-y-auto space-y-1.5 pr-1">
+    <div role="group" aria-labelledby={labelId} className="max-h-80 space-y-2 overflow-y-auto p-0.5">
       {stations.map((station, i) => (
-        <button
+        <Button
           key={`${station.route}-${i}`}
+          type="button"
+          variant="outline"
+          aria-pressed={selectedIndex === i}
           onClick={() => onSelect(i)}
           className={cn(
-            "w-full text-left p-3 rounded-lg border transition-all",
-            selectedIndex === i
-              ? "border-primary bg-primary/10 text-foreground"
-              : "border-border hover:border-primary/40 hover:bg-muted text-foreground"
+            "h-auto min-h-9 w-full justify-start whitespace-normal px-3 py-2 text-left font-medium",
+            selectedIndex === i && "border-primary bg-primary/15"
           )}
         >
-          <p className="font-medium text-sm">{station.name}</p>
-        </button>
+          {station.name}
+        </Button>
       ))}
     </div>
   );

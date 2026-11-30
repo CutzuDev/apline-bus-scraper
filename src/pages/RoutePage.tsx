@@ -1,13 +1,15 @@
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useRoutes } from "@/hooks/useRoutes";
 import { useBusTimes } from "@/hooks/useBusTimes";
 import { TimeGrid } from "@/components/TimeGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatTimestamp } from "@/lib/time";
 import { RouteMap } from "@/components/RouteMap";
+import type { TimetableCache } from "../../shared/timetable";
 
 export function RoutePage() {
   const { routeId } = useParams<{ routeId: string }>();
@@ -16,24 +18,18 @@ export function RoutePage() {
   const { refetch, loading: scraping, error } = useBusTimes(routeId!);
 
   const route = routes.find((r) => r.id === routeId);
-  const [busTimes, setBusTimes] = useState<string[]>([]);
-  const [cacheTimestamp, setCacheTimestamp] = useState<number | undefined>();
-
-  useEffect(() => {
-    if (route) {
-      setBusTimes(route.cachedBusTimes ?? []);
-      setCacheTimestamp(route.cacheTimestamp);
-    }
-  }, [route]);
+  const [lastRefresh, setLastRefresh] = useState<(TimetableCache & { routeId: string; cacheTimestamp: number }) | null>(null);
+  const timetable = lastRefresh && lastRefresh.routeId === route?.id &&
+    lastRefresh.cacheTimestamp > (route.cacheTimestamp ?? 0) ? lastRefresh : route;
 
   const handleRefetch = useCallback(async () => {
+    if (!routeId) return;
     const result = await refetch();
-    if (result) {
-      setBusTimes(result.busTimes);
-      setCacheTimestamp(result.timestamp);
-      await refetchRoutes();
-    }
-  }, [refetch, refetchRoutes]);
+    if (!result) return;
+
+    setLastRefresh({ routeId, cachedSchedule: result.schedule, cachedBusTimes: result.busTimes, cacheTimestamp: result.timestamp });
+    await refetchRoutes();
+  }, [refetch, refetchRoutes, routeId]);
 
   const handleDelete = useCallback(async () => {
     if (!confirm("Sigur vrei sa stergi aceasta ruta?")) return;
@@ -57,68 +53,67 @@ export function RoutePage() {
   return (
     <div className="space-y-4">
       {/* Header card */}
-      <div className="bg-card border border-border rounded-2xl p-4">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              <Badge className="text-sm px-3 py-1">{route.routeNumber.toUpperCase()}</Badge>
-              <Badge variant="secondary">{route.direction === "dus" ? "Dus" : "Intors"}</Badge>
-            </div>
-            <h1 className="text-xl font-black text-foreground">{route.stationName}</h1>
+      <Card className="space-y-4 p-4 sm:p-5">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className="min-w-10 justify-center">{route.routeNumber.toUpperCase()}</Badge>
+            <Badge variant="secondary" className="min-w-14 justify-center">
+              {route.direction === "dus" ? "Dus" : "Intors"}
+            </Badge>
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-xl font-black leading-tight tracking-tight">{route.stationName}</h1>
             {route.directionFrom && route.directionTo && (
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <p className="text-sm text-muted-foreground">
                 {route.directionFrom} → {route.directionTo}
               </p>
             )}
           </div>
+          {timetable?.cacheTimestamp && (
+            <p className="text-xs text-muted-foreground">
+              Actualizat: {formatTimestamp(timetable.cacheTimestamp)}
+            </p>
+          )}
         </div>
 
-        {cacheTimestamp && (
-          <p className="text-xs text-muted-foreground mb-3">
-            Actualizat: {formatTimestamp(cacheTimestamp)}
-          </p>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={handleRefetch} disabled={scraping} size="sm">
-            {scraping ? "Se scaneaza..." : "Reincarca"}
+        <div className="grid grid-cols-3 gap-2 sm:w-80">
+          <Button onClick={handleRefetch} disabled={scraping} className="min-w-0 px-2">
+            {scraping ? "Scanare…" : "Reincarca"}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => navigate("/")}>
+          <Button variant="outline" onClick={() => navigate("/")} className="min-w-0 px-2">
             Inapoi
           </Button>
-          <Button variant="destructive" size="sm" onClick={handleDelete}>
+          <Button variant="destructive" onClick={handleDelete} className="min-w-0 px-2">
             Sterge
           </Button>
         </div>
 
-        {error && <p className="text-sm text-destructive mt-3">{error}</p>}
-      </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </Card>
 
       {/* Timetable */}
-      <div className="bg-card border border-border rounded-2xl p-4">
-        <TimeGrid busTimes={busTimes} />
-      </div>
+      <Card className="p-4 sm:p-5">
+        <TimeGrid timetable={timetable ?? route} />
+      </Card>
 
       {/* Map */}
-      <div className="bg-card border border-border rounded-2xl p-4">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          Traseu
-        </p>
+      <Card className="p-4 sm:p-5">
         <RouteMap
+          key={route.id}
           routeNumber={route.routeNumber}
           direction={route.direction}
           stationName={route.stationName}
           directionFrom={route.directionFrom}
           directionTo={route.directionTo}
         />
-      </div>
+      </Card>
 
       {/* Siri endpoint */}
-      <div className="bg-muted/50 border border-border rounded-xl p-3">
+      <Card className="bg-muted/50 p-3">
         <p className="text-xs text-muted-foreground font-mono text-center break-all">
           GET /api/next-bus/{route.id}
         </p>
-      </div>
+      </Card>
     </div>
   );
 }

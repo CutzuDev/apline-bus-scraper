@@ -7,7 +7,7 @@ The scraper uses Selenium WebDriver with headless Chrome because ratbv.ro serves
 ### Frame Navigation Pattern (`server/lib/scraper.ts`)
 
 - **Line metadata**: Navigate to the master URL, switch to frame 2 for the line name, then frame 1 for the station list. Stations are extracted from `.list_sus_active`, `.list_statie`, and `.list_jos` CSS selectors.
-- **Bus times**: Navigate to a specific station URL. Times are in `#tabel2` table, with hours in `#web_class_hours` and minutes in `#web_class_minutes > #web_min`.
+- **Bus times**: Navigate to the station URL and read each `#tabel2` section. Its heading identifies the days it serves. Hours are in `#web_class_hours` and minutes in `#web_class_minutes > #web_min`.
 - **Chrome options**: Shared via `buildChromeOptions()` to avoid duplication. Aggressive flags to minimize resource usage (`--single-process`, `--disable-gpu`, images disabled, max heap 256MB).
 
 ### URL Convention
@@ -26,22 +26,22 @@ The primary data source. ratbv.ro has **no public API** — timetables are serve
 - Access pattern: one Chrome instance per scrape, closed immediately after
 - Failure mode: if the site is down or changes its DOM structure, scraping silently fails and cached data is served
 
-### Overpass API (`overpass.openstreetmap.fr`)
+### Overpass API (`ovp.dresel.systems`)
 
 Used to fetch bus route geometry and stop positions from OpenStreetMap data.
 
-- **Endpoint**: `https://overpass.openstreetmap.fr/api/interpreter` (POST)
+- **Endpoint**: `https://ovp.dresel.systems/api/interpreter` (POST)
 - **Query language**: OverpassQL
 - **What's fetched**: Bus route relations filtered to Brasov bounding box (45.58–45.75 lat, 25.50–25.70 lon), including way geometry (polyline) and stop/platform node tags
 - **Direction matching**: When multiple relations exist for a line, direction is inferred by matching `from`/`to` OSM tags against stored `directionFrom`/`directionTo` metadata. Falls back to index order (`dus`=0, `intors`=1)
-- **Rate limiting**: 7-day flat-file cache per `{line}-{direction}` pair in `data/map-cache/` prevents repeated queries
+- **Caching**: A persistent file per `{line}-{direction}` pair in `data/map-cache/` prevents repeated queries.
 - **Handler**: `server/routes/mapRoute.ts`
 
 ### OpenStreetMap Tile Server (`tile.openstreetmap.org`)
 
 Background map tiles loaded directly by Leaflet in the browser.
 
-- **Endpoint**: `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`
+- **Endpoint**: `https://tile.openstreetmap.org/{z}/{x}/{y}.png`
 - No server-side involvement — tiles are fetched client-side by `src/components/RouteMap.tsx`
 - Browser caches tiles automatically
 
@@ -62,12 +62,12 @@ Pattern used across `server/routes/routes.ts` and `server/routes/scraper.ts`:
 1. Extract `user` from query params
 2. Load user from `data/users.json` via `store.getUser()`
 3. Operate on the user's route list
-4. Save back via `store.saveUser()`
+4. Apply changes with `store.updateUser()`, which writes the updated data back to disk
 
 ### Scrape-on-Demand (No Auto-Refresh)
 
 Unlike typical polling apps, this app never auto-scrapes. The flow is:
-1. Page loads show cached data from `user.routes[n].cachedBusTimes`
+1. Page loads select the current Bucharest day's timetable from `user.routes[n].cachedSchedule`, with `cachedBusTimes` available for legacy weekday data.
 2. User clicks "Reincarca" to trigger `POST /api/scrape-times/:routeId`
 3. Server scrapes, updates the user's cached data, and appends to `data/logs/{routeId}.json`
 4. Frontend updates with fresh data
@@ -83,7 +83,7 @@ Every scrape result is appended to `data/logs/{routeId}.json` as `{ timestamp, b
 Route geometry from the Overpass API is expensive to re-fetch (network latency, rate limits). Results are cached per `{line}-{direction}` pair:
 
 - **Location**: `data/map-cache/{line}-{direction}.json`
-- **TTL**: 7 days (`CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000`)
+- **Refresh**: Move the cached JSON file out of the cache directory to regenerate it on the next request that reaches the server.
 - **Format**: `{ timestamp: number, data: MapRouteData }` where `MapRouteData = { polyline: [lat, lng][], stops: StopPoint[], relationId: number }`
 - On cache hit the handler returns immediately without calling Overpass
 - Cache is written after every successful Overpass fetch
@@ -117,7 +117,7 @@ All hooks use `useCallback` for stable references and avoid unnecessary re-rende
 
 Used in both `server/lib/time.ts` and `src/lib/time.ts` (duplicated for server vs. client use). Linear scan through sorted time strings, comparing `HH:MM` to current Bucharest time. Returns the first future time and minutes until arrival. Used by:
 - `RouteCard` -- shows next bus preview on homepage
-- `TimeGrid` -- highlights the next bus with red + pulse animation
+- `TimeGrid` -- highlights the next bus with the primary theme color
 - `/api/next-bus/:routeId` -- Siri Shortcuts endpoint
 
 ### Siri Integration Endpoint
@@ -147,16 +147,16 @@ Returns `Response` if it handles the request, `null` to pass to the next handler
 
 ## Styling
 
-- Tailwind CSS with a custom indigo primary color (`#6366f1`)
+- Tailwind CSS with blue OKLCH accents and translucent surface styles in `src/styles/globals.css`
 - shadcn/ui components: manually created (not via CLI), minimal set -- Button, Card, Input, Select, Badge, Skeleton
 - `cn()` utility from `src/lib/utils.ts` merges Tailwind classes via `clsx` + `tailwind-merge`
-- No dark mode (hardcoded light theme)
+- Both light and dark palettes are defined. The app opens in dark mode.
 
 ## PWA Strategy
 
 - **App shell**: Cache-first via service worker. HTML, JS, CSS cached on install.
 - **API responses**: Network-first with cache fallback. GET requests cached for offline use.
-- **Manifest**: Standalone display mode, indigo theme, SVG icon.
+- **Manifest**: Standalone display mode, dark theme, SVG icon.
 
 ## Route ID Convention
 

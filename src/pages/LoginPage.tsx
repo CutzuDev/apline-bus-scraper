@@ -4,6 +4,7 @@ import { useUser } from "@/hooks/useUser";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 export function LoginPage() {
   const { login, users, currentUser } = useUser();
@@ -40,20 +41,21 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-black text-primary tracking-tight">RATBV</h1>
+          <h1 className="text-4xl font-black tracking-tight text-primary-text">RATBV</h1>
           <p className="text-muted-foreground mt-1 text-sm">Bus Times Brasov</p>
         </div>
 
-        <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
+        <Card className="space-y-5 p-4 sm:p-6">
           {users.length > 0 && (
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <label htmlFor="existing-user" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Cont existent
               </label>
               <Select
+                id="existing-user"
                 disabled={loading}
                 defaultValue=""
                 onChange={(e) => handleSelectUser(e.target.value)}
@@ -76,10 +78,11 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <label htmlFor="new-user" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Cont nou
               </label>
               <Input
+                id="new-user"
                 placeholder="Numele tau"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -91,7 +94,7 @@ export function LoginPage() {
               {loading ? "Se incarca..." : "Continua"}
             </Button>
           </form>
-        </div>
+        </Card>
       </div>
     </div>
   );

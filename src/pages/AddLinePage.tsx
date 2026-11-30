@@ -4,7 +4,9 @@ import { useScrapeLine } from "@/hooks/useScrapeLine";
 import { useRoutes } from "@/hooks/useRoutes";
 import { DirectionToggle } from "@/components/DirectionToggle";
 import { StationPicker } from "@/components/StationPicker";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { Route } from "@/lib/api";
 
@@ -61,30 +63,32 @@ export function AddLinePage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-black text-foreground">Adauga linie noua</h1>
+      <h1 className="text-xl font-black tracking-tight">Adauga linie noua</h1>
 
       {/* Step 1 */}
-      <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+      <Card className="space-y-3 p-4 sm:p-5">
+        <label htmlFor="line-number" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Pasul 1 — Numarul liniei
-        </p>
-        <form onSubmit={handleScrape} className="flex gap-2">
+        </label>
+        <form onSubmit={handleScrape} className="flex items-center gap-2">
           <Input
+            id="line-number"
+            className="min-w-0"
             placeholder="ex: 23b, 5, 12"
             value={routeNumber}
             onChange={(e) => setRouteNumber(e.target.value)}
             disabled={scraping}
           />
-          <Button type="submit" disabled={scraping || !routeNumber.trim()}>
-            {scraping ? "..." : "Scaneaza"}
+          <Button type="submit" className="w-28 shrink-0" disabled={scraping || !routeNumber.trim()}>
+            {scraping ? "Scanare…" : "Scaneaza"}
           </Button>
         </form>
         {scrapeError && <p className="text-sm text-destructive">{scrapeError}</p>}
-      </div>
+      </Card>
 
       {/* Step 2 */}
       {metadataDus && (
-        <div className="bg-card border border-border rounded-2xl p-4 space-y-4">
+        <Card className="space-y-4 p-4 sm:p-5">
           <div>
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
               Pasul 2 — Directie si statie
@@ -92,11 +96,12 @@ export function AddLinePage() {
             <p className="font-bold text-foreground">{metadataDus.lineName}</p>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <div className="space-y-2">
+            <p id="line-direction-label" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Directie
-            </label>
+            </p>
             <DirectionToggle
+              labelId="line-direction-label"
               selected={direction}
               onChange={(dir) => {
                 setDirection(dir);
@@ -106,22 +111,25 @@ export function AddLinePage() {
           </div>
 
           {currentMetadata && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <p id="line-station-label" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Statie ({currentMetadata.stations.length})
-                </label>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="bg-primary/20 text-primary px-1.5 py-0.5 rounded font-medium">
-                    {currentMetadata.stations[0]?.name}
-                  </span>
-                  <span>→</span>
-                  <span className="bg-muted text-muted-foreground px-1.5 py-0.5 rounded font-medium border border-border">
-                    {currentMetadata.stations[currentMetadata.stations.length - 1]?.name}
-                  </span>
-                </div>
+                </p>
+                {currentMetadata.stations.length > 0 && (
+                  <div className="flex max-w-full flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <Badge variant="secondary" className="max-w-full">
+                      <span className="truncate">{currentMetadata.stations[0].name}</span>
+                    </Badge>
+                    <span>→</span>
+                    <Badge variant="outline" className="max-w-full">
+                      <span className="truncate">{currentMetadata.stations[currentMetadata.stations.length - 1].name}</span>
+                    </Badge>
+                  </div>
+                )}
               </div>
               <StationPicker
+                labelId="line-station-label"
                 stations={currentMetadata.stations}
                 selectedIndex={selectedStation}
                 onSelect={setSelectedStation}
@@ -138,7 +146,7 @@ export function AddLinePage() {
           >
             {adding ? "Se adauga..." : "Adauga ruta"}
           </Button>
-        </div>
+        </Card>
       )}
     </div>
   );

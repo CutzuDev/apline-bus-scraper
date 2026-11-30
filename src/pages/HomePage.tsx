@@ -1,6 +1,7 @@
 import { useRoutes } from "@/hooks/useRoutes";
 import { RouteCard } from "@/components/RouteCard";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
 
@@ -11,7 +12,7 @@ export function HomePage() {
     return (
       <div className="space-y-3">
         {[1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[88px] w-full rounded-xl bg-card" />
+          <Skeleton key={i} className="h-24 w-full rounded-xl" />
         ))}
       </div>
     );
@@ -19,16 +20,12 @@ export function HomePage() {
 
   if (routes.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-        <p className="text-4xl mb-4">—</p>
-        <h2 className="text-lg font-bold text-foreground mb-1">Nicio ruta configurata</h2>
-        <p className="text-sm text-muted-foreground mb-6">
-          Adauga rute de autobuz din dashboard.
-        </p>
-        <Link to="/dashboard">
-          <Button>Mergi la Dashboard</Button>
+      <Card className="space-y-3 p-6 text-center sm:p-8">
+        <h1 className="text-lg font-bold tracking-tight">Nicio ruta configurata</h1>
+        <Link to="/dashboard" className={buttonVariants()}>
+          Mergi la Dashboard
         </Link>
-      </div>
+      </Card>
     );
   }
 

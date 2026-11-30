@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { latLng } from "leaflet";
 import { MapContainer, TileLayer, Polyline, CircleMarker, Tooltip, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -22,6 +23,9 @@ interface RouteMapProps {
   directionTo?: string;
 }
 
+const departureColor = "#15803d";
+const arrivalColor = "#dc2626";
+
 function stopWords(name: string): string[] {
   return name
     .toLowerCase()
@@ -37,6 +41,13 @@ function stopWords(name: string): string[] {
 function matchesStop(osmName: string, ratbvName: string): boolean {
   const osmWords = new Set(stopWords(osmName));
   return stopWords(ratbvName).some(w => osmWords.has(w));
+}
+
+function isSameStop(a: StopPoint, b: StopPoint): boolean {
+  if (a.lat === b.lat && a.lng === b.lng) return true;
+
+  // OSM can list a nearby stop position and platform for the same station.
+  return a.name !== "" && a.name === b.name && latLng(a.lat, a.lng).distanceTo([b.lat, b.lng]) < 30;
 }
 
 function FitBounds({ coords }: { coords: [number, number][] }) {
@@ -86,9 +97,18 @@ export function RouteMap({ routeNumber, direction, stationName, directionFrom, d
   }
 
   const trackedStop = data.stops.find((s) => matchesStop(s.name, stationName));
+  // Stops are in OSM relation order for the selected direction.
+  const termini = data.stops.length > 1 ? [
+    { stop: data.stops[0], label: "Plecare", color: departureColor, name: directionFrom },
+    { stop: data.stops[data.stops.length - 1], label: "Sosire", color: arrivalColor, name: directionTo },
+  ] : [];
+  const [departure, arrival] = termini;
+  const sharedTerminus = departure && arrival && isSameStop(departure.stop, arrival.stop);
+  const isTracked = (stop: StopPoint) => trackedStop !== undefined && isSameStop(stop, trackedStop);
+  const isTerminus = (stop: StopPoint) => termini.some((terminus) => isSameStop(stop, terminus.stop));
 
   return (
-    <div className="rounded-xl overflow-hidden" style={{ height: 280 }}>
+    <div className="isolate overflow-hidden rounded-xl" style={{ height: 280 }}>
       <MapContainer
         center={data.polyline[Math.floor(data.polyline.length / 2)]}
         zoom={14}
@@ -101,21 +121,26 @@ export function RouteMap({ routeNumber, direction, stationName, directionFrom, d
         />
         <FitBounds coords={data.polyline} />
 
-        {/* Route polyline */}
+        {/* The dark edge keeps the pale line visible against light map tiles. */}
         <Polyline
           positions={data.polyline}
-          pathOptions={{ color: "#52b4ff", weight: 4, opacity: 0.85 }}
+          interactive={false}
+          pathOptions={{ color: "#315b84", weight: 7, opacity: 0.95 }}
+        />
+        <Polyline
+          positions={data.polyline}
+          interactive={false}
+          pathOptions={{ color: "#e1f2ff", weight: 3.5, opacity: 1 }}
         />
 
-        {/* Stop markers — skip the tracked stop so the orange marker stands out */}
-        {data.stops.map((stop, i) => stop === trackedStop ? null : (
+        {data.stops.map((stop, i) => isTracked(stop) || isTerminus(stop) ? null : (
           <CircleMarker
             key={i}
             center={[stop.lat, stop.lng]}
             radius={4}
             pathOptions={{
-              color: "#52b4ff",
-              fillColor: "#111111",
+              color: "var(--primary)",
+              fillColor: "var(--primary-foreground)",
               fillOpacity: 1,
               weight: 2,
             }}
@@ -125,13 +150,13 @@ export function RouteMap({ routeNumber, direction, stationName, directionFrom, d
         ))}
 
         {/* Tracked station highlight */}
-        {trackedStop && (
+        {trackedStop && !isTerminus(trackedStop) && (
           <CircleMarker
             center={[trackedStop.lat, trackedStop.lng]}
             radius={8}
             pathOptions={{
-              color: "#ffffff",
-              fillColor: "#ff7300",
+              color: "var(--primary-foreground)",
+              fillColor: "var(--sidebar-primary)",
               fillOpacity: 1,
               weight: 2,
             }}
@@ -141,6 +166,29 @@ export function RouteMap({ routeNumber, direction, stationName, directionFrom, d
             </Tooltip>
           </CircleMarker>
         )}
+
+        {sharedTerminus ? (
+          <CircleMarker
+            center={[departure.stop.lat, departure.stop.lng]}
+            radius={isTracked(departure.stop) ? 9 : 7}
+            pathOptions={{ color: arrivalColor, fillColor: departureColor, fillOpacity: 1, weight: 3 }}
+          >
+            <Tooltip direction="top" offset={[0, -9]} permanent={isTracked(departure.stop)}>
+              Plecare și sosire{departure.stop.name && ` · ${departure.stop.name}`}
+            </Tooltip>
+          </CircleMarker>
+        ) : termini.map(({ stop, label, color, name }) => (
+          <CircleMarker
+            key={label}
+            center={[stop.lat, stop.lng]}
+            radius={isTracked(stop) ? 9 : 7}
+            pathOptions={{ color: "#fff", fillColor: color, fillOpacity: 1, weight: 2 }}
+          >
+            <Tooltip direction="top" offset={[0, -9]} permanent={isTracked(stop)}>
+              {label}{(stop.name || name) && ` · ${stop.name || name}`}
+            </Tooltip>
+          </CircleMarker>
+        ))}
       </MapContainer>
     </div>
   );

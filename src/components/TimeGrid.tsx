@@ -1,24 +1,30 @@
 import { useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { getNextBus } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { getBusTimesForDate, type TimetableCache } from "../../shared/timetable";
 
 interface TimeGridProps {
-  busTimes: string[];
+  timetable: TimetableCache;
 }
 
-export function TimeGrid({ busTimes }: TimeGridProps) {
-  const { index: nextIndex } = getNextBus(busTimes);
+export function TimeGrid({ timetable }: TimeGridProps) {
+  const date = useOutletContext<Date>();
+  const busTimes = getBusTimesForDate(timetable, date);
   const [expanded, setExpanded] = useState(false);
 
-  if (busTimes.length === 0) {
+  if (!busTimes?.length) {
     return (
       <div className="py-10 text-center">
         <p className="text-muted-foreground text-sm">
-          Nu sunt date. Apasa "Reincarca" pentru a scana.
+          {busTimes ? "Nu circula autobuze astazi." : 'Nu sunt date. Apasa "Reincarca" pentru a scana.'}
         </p>
       </div>
     );
   }
+
+  const { index: nextIndex } = getNextBus(busTimes, date);
 
   // Collapsed: show next bus + 3 upcoming (4 total from nextIndex)
   const startIndex = nextIndex === -1 ? 0 : nextIndex;
@@ -26,20 +32,21 @@ export function TimeGrid({ busTimes }: TimeGridProps) {
   const hiddenCount = busTimes.length - (startIndex + 4);
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
+    <div className="space-y-2">
+      <div className="grid grid-cols-4 gap-2">
         {visibleTimes.map((time, i) => {
           const realIndex = expanded ? i : startIndex + i;
           return (
             <div
               key={`${time}-${realIndex}`}
+              aria-current={realIndex === nextIndex ? "time" : undefined}
               className={cn(
-                "text-center py-2 px-1 rounded-lg text-sm font-semibold tabular-nums transition-all",
+                "flex h-9 items-center justify-center rounded-md px-1 text-sm font-semibold tabular-nums",
                 realIndex === nextIndex
-                  ? "bg-primary text-black animate-pulse shadow-[0_0_12px_rgba(255,115,0,0.4)] scale-105"
+                  ? "bg-primary text-primary-foreground"
                   : realIndex < nextIndex || nextIndex === -1
-                  ? "bg-muted text-muted-foreground/50"
-                  : "bg-muted text-foreground"
+                  ? "bg-muted/65 text-muted-foreground"
+                  : "bg-muted/65 text-foreground"
               )}
             >
               {time}
@@ -48,21 +55,17 @@ export function TimeGrid({ busTimes }: TimeGridProps) {
         })}
       </div>
 
-      {!expanded && hiddenCount > 0 && (
-        <button
-          onClick={() => setExpanded(true)}
-          className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-1"
+      {(expanded || hiddenCount > 0) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          className="w-full font-medium text-muted-foreground"
         >
-          + {hiddenCount} ore urmatoare
-        </button>
-      )}
-      {expanded && (
-        <button
-          onClick={() => setExpanded(false)}
-          className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-1"
-        >
-          Restrange
-        </button>
+          {expanded ? "Restrange" : `+ ${hiddenCount} ${hiddenCount === 1 ? "plecare" : "plecări"}`}
+        </Button>
       )}
     </div>
   );
